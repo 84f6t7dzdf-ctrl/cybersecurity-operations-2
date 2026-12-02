@@ -3,6 +3,7 @@
 Run:  streamlit run app.py
 """
 import hashlib
+import importlib
 from pathlib import Path
 
 import pandas as pd
@@ -25,8 +26,11 @@ def _fingerprint() -> str:
 
 @st.cache_data
 def _data(fingerprint: str):
-    # The fingerprint is part of the cache key, so after a redeploy that changes the data or
-    # the model, the app reloads instead of serving data cached by the old version.
+    # The fingerprint is part of the cache key, so after a redeploy that changes the data or the
+    # model, this runs again instead of returning data cached by the old version. A redeploy can
+    # also leave the old riskrank modules in memory, so reload them before loading the data.
+    importlib.reload(G)
+    importlib.reload(M)
     return M.load()
 
 
