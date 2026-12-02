@@ -47,9 +47,10 @@ def norm(ref) -> str:
 def build_assets(it: pd.DataFrame, ot: pd.DataFrame, apps: pd.DataFrame, sites: pd.DataFrame,
                  as_of: pd.Timestamp = AS_OF) -> pd.DataFrame:
     """One row per asset from both inventories, with criticality filled in where it is missing."""
-    it = it.assign(asset_class="IT", name=it.hostname.str.upper())
-    ot = ot.assign(asset_class="OT", asset_id=ot.ot_tag, name=ot.ot_tag, hostname=pd.NA)
-    cols = ["asset_id", "name", "hostname", "ip", "asset_class", "site", "business_unit", "exposure_zone",
+    it = it.assign(asset_class="IT", name=it.hostname.str.upper(), equipment_type=pd.NA)
+    ot = ot.assign(asset_class="OT", asset_id=ot.ot_tag, name=ot.ot_tag, hostname=pd.NA,
+                   equipment_type=ot.get("equipment_type"))
+    cols = ["asset_id", "name", "hostname", "ip", "asset_class", "equipment_type", "site", "business_unit", "exposure_zone",
             "owner", "criticality", "last_updated"]
     a = pd.concat([it[cols], ot[cols]], ignore_index=True).rename(columns={"criticality": "criticality_inventory"})
     if a.asset_id.map(norm).duplicated().any():

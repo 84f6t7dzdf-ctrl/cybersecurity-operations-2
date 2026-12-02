@@ -49,7 +49,7 @@ class Weights:
 
 
 RAW_FILES = ("it_inventory", "ot_inventory", "applications", "sites", "vulnerabilities", "cve_catalogue",
-             "incidents")
+             "incidents", "maintenance_windows", "team")
 
 
 def load(data_dir: Path = DATA_DIR) -> dict[str, pd.DataFrame]:
