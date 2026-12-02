@@ -1,0 +1,6 @@
+site,site_name,business_unit,downtime_cost_per_hour_gbp
+BHM,Birmingham,Aerospace,120000
+CLE,Cleveland,Aerospace,70000
+LYO,Lyon,Energy,140000
+MTY,Monterrey,Industrial Automation,95000
+SUZ,Suzhou,Industrial Automation,160000

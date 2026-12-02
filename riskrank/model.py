@@ -6,6 +6,9 @@
     likelihood  w_kev x KEV + w_epss x EPSS + w_cvss x CVSS/10   (weights sum to 1, so 0..1)
     exposure    where the asset sits on the network, 0.35..1.0
 
+The inputs come from data_gaps, which fills in missing criticality and matches findings
+to assets. Each score carries a confidence (0..1) and the date its asset record is as of.
+
 Every part is a column in the output, so any rank can be explained line by line.
 """
 from __future__ import annotations
@@ -14,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
+
+from . import data_gaps as G
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -43,15 +48,26 @@ class Weights:
         return self.kev / total, self.epss / total, self.cvss / total
 
 
+RAW_FILES = ("it_inventory", "ot_inventory", "applications", "sites", "vulnerabilities", "cve_catalogue",
+             "incidents")
+
+
 def load(data_dir: Path = DATA_DIR) -> dict[str, pd.DataFrame]:
-    return {name: pd.read_csv(data_dir / f"{name}.csv")
-            for name in ("assets", "vulnerabilities", "cve_catalogue", "incidents")}
+    """Read the raw files, then build one asset list and tie each finding to an asset."""
+    d = {name: pd.read_csv(data_dir / f"{name}.csv") for name in RAW_FILES}
+    d["assets"] = G.build_assets(d["it_inventory"], d["ot_inventory"], d["applications"], d["sites"])
+    d["findings"] = G.match_findings(d["vulnerabilities"], d["assets"])
+    return d
 
 
 def score(d: dict[str, pd.DataFrame], w: Weights | None = None) -> pd.DataFrame:
-    """One row per finding (asset + CVE), with each part of the score and both ranks."""
+    """One row per matched finding (asset + CVE), with each part of the score and both ranks.
+
+    Unmatched findings are left out: with no asset there is no impact or exposure to score.
+    """
     w = w or Weights()
-    f = (d["vulnerabilities"]
+    findings = d.get("findings", d["vulnerabilities"])
+    f = (findings[findings.asset_id.notna()]
          .merge(d["assets"], on="asset_id", how="left", validate="many_to_one")
          .merge(d["cve_catalogue"], on="cve_id", how="left", validate="many_to_one"))
     missing = f[f.criticality.isna() | f.cvss.isna()]
@@ -66,6 +82,13 @@ def score(d: dict[str, pd.DataFrame], w: Weights | None = None) -> pd.DataFrame:
     if f.exposure.isna().any():
         raise ValueError(f"Unknown exposure zone(s): {sorted(f[f.exposure.isna()].exposure_zone.unique())}")
     f["business_risk"] = (f.impact * f.likelihood * f.exposure).round(3)
+
+    # Confidence does not change the score. It says how far to trust it before acting.
+    f["confidence"] = 1.0
+    for part in ("match_confidence", "criticality_confidence", "freshness"):
+        if part in f:
+            f["confidence"] *= f[part]
+    f["confidence"] = f.confidence.round(2)
 
     # Ties share the best rank ("min"), which is generous to CVSS: many findings tie at 9.8.
     f["rank_cvss"] = f.cvss.rank(ascending=False, method="min").astype(int)
@@ -82,7 +105,7 @@ def top_n(f: pd.DataFrame, method: str, n: int = 20) -> pd.DataFrame:
 def incident_check(f: pd.DataFrame, incidents: pd.DataFrame) -> pd.DataFrame:
     """For each past incident, where its exploited finding ranked under each method."""
     out = incidents.merge(f[["asset_id", "cve_id", "name", "cvss", "epss", "kev", "criticality",
-                             "exposure_zone", "business_risk", "rank_cvss", "rank_business"]],
+                             "exposure_zone", "business_risk", "confidence", "rank_cvss", "rank_business"]],
                           left_on=["asset_id", "exploited_cve"], right_on=["asset_id", "cve_id"], how="left")
     if out.rank_cvss.isna().any():
         raise ValueError("An incident references a finding that is not in the vulnerability data")

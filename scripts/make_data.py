@@ -1,6 +1,10 @@
 """Generate the small, made-up datasets in data/.
 
-Everything here is fictitious. CVE IDs use the year 2099 so they can never be
+Everything here is fictitious. The script first builds one clean "true" picture of
+the estate, then splits it into the imperfect sources a security team really gets:
+separate IT and OT inventories with different ID formats, missing criticality and
+owners, stale records, an incomplete application register, and scanner findings that
+name assets by ID, hostname, FQDN or IP. CVE IDs use the year 2099 so they can never be
 confused with real advisories. The script is seeded, so re-running it gives
 exactly the same files.
 
@@ -10,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import random
+from datetime import date, timedelta
 from pathlib import Path
 
 SEED = 7
@@ -117,11 +122,116 @@ def main() -> None:
 
     for c in cves:
         del c["_group"]
-    _write("assets.csv", assets)
+    degrade(assets, vulns, incidents)
     _write("cve_catalogue.csv", cves)
-    _write("vulnerabilities.csv", vulns)
+    print(f"{len(assets)} assets, {len(cves)} CVEs, {len(incidents)} incidents -> {OUT}")
+
+
+# --------------------------------------------------------------------------- #
+# Real-world gaps. Everything above is the "truth". Below, that truth is split
+# into the separate, imperfect sources a security team actually receives.
+# A second random stream is used, so the truth above never changes.
+# --------------------------------------------------------------------------- #
+AS_OF = date(2026, 12, 1)
+SITE_INFO = {  # site -> (name, business unit, downtime cost per hour)
+    "BHM": ("Birmingham", "Aerospace", 120_000),
+    "CLE": ("Cleveland", "Aerospace", 70_000),
+    "LYO": ("Lyon", "Energy", 140_000),
+    "MTY": ("Monterrey", "Industrial Automation", 95_000),
+    "SUZ": ("Suzhou", "Industrial Automation", 160_000),
+}
+GROUP_IT_SERVICES = {"Email", "Marketing website", "HR and payroll", "File shares", "Office workstations",
+                     "Remote access", "ERP and finance"}
+# Per business unit: chance a record has no criticality, no owner, is stale; chance a finding's
+# asset is reported by IP; chance its host is missing from the application register.
+# Industrial Automation was acquired recently and has the weakest records.
+GAPS = {
+    "Group IT": dict(no_crit=0.25, no_owner=0.05, stale=0.10, by_ip=0.10, not_in_apps=0.20),
+    "Aerospace": dict(no_crit=0.30, no_owner=0.10, stale=0.15, by_ip=0.15, not_in_apps=0.25),
+    "Energy": dict(no_crit=0.45, no_owner=0.15, stale=0.30, by_ip=0.25, not_in_apps=0.35),
+    "Industrial Automation": dict(no_crit=0.65, no_owner=0.35, stale=0.55, by_ip=0.45, not_in_apps=0.60),
+}
+UNMATCHABLE = 14  # findings whose asset is in no inventory (retired, unmanaged or mistyped)
+
+
+def degrade(assets: list[dict], vulns: list[dict], incidents: list[dict]) -> None:
+    rng = random.Random(SEED + 1)
+    used_ips: set[str] = set()
+
+    def ip(prefix: str) -> str:
+        while True:
+            a = f"{prefix}.{rng.randint(1, 250)}.{rng.randint(1, 250)}"
+            if a not in used_ips:
+                used_ips.add(a)
+                return a
+
+    it_rows, ot_rows, master_id = [], [], {}
+    for a in assets:
+        bu = "Group IT" if a["business_service"] in GROUP_IT_SERVICES else SITE_INFO[a["site"]][1]
+        g = GAPS[bu]
+        a["bu"] = bu
+        a["ip"] = ip("10.20" if a["asset_class"] == "IT" else "172.16")
+        stale = rng.random() < g["stale"]
+        updated = AS_OF - timedelta(days=rng.randint(91, 300) if stale else rng.randint(1, 45))
+        crit = "" if rng.random() < g["no_crit"] else a["criticality"]
+        owner = "" if rng.random() < g["no_owner"] else f"owner{rng.randint(10, 99)}@asterion.example"
+        if a["asset_class"] == "IT":
+            master_id[a["asset_id"]] = a["asset_id"]
+            it_rows.append(dict(asset_id=a["asset_id"], hostname=a["name"].lower(), ip=a["ip"], site=a["site"],
+                                business_unit=bu, exposure_zone=a["exposure_zone"], owner=owner,
+                                criticality=crit, last_updated=updated.isoformat()))
+        else:  # the OT tool uses its own tag format and has no hostnames
+            tag = a["name"].replace("-", "/")
+            master_id[a["asset_id"]] = tag
+            ot_rows.append(dict(ot_tag=tag, ip=a["ip"], site=a["site"], business_unit=bu,
+                                exposure_zone=a["exposure_zone"], owner=owner, criticality=crit,
+                                last_updated=updated.isoformat()))
+
+    # Application register: which hosts support which application. Workstations and lab kit
+    # are never listed, and some servers are missing, more so in weaker business units.
+    apps = []
+    for i, (service, tier) in enumerate(sorted({(a["business_service"], a["criticality"]) for a in assets
+                                                if a["asset_class"] == "IT"
+                                                and a["business_service"] not in
+                                                ("Office workstations", "Test and training lab")})):
+        hosts = [a["name"].lower() for a in assets if a["business_service"] == service
+                 and a["criticality"] == tier and rng.random() >= GAPS[a["bu"]]["not_in_apps"]]
+        apps.append(dict(app_id=f"APP-{i + 1:02d}", application=service, criticality=tier, hosts=";".join(hosts)))
+
+    # Scanner findings name the asset however the scanner saw it
+    by_asset = {a["asset_id"]: a for a in assets}
+    rows = []
+    for v in vulns:
+        a = by_asset[v["asset_id"]]
+        r = rng.random()
+        if rng.random() < GAPS[a["bu"]]["by_ip"]:
+            ref = a["ip"]
+        elif a["asset_class"] == "OT":
+            ref = a["name"]  # dashes, not the OT tool's slashes
+        elif r < 0.6:
+            ref = a["asset_id"]
+        elif r < 0.85:
+            ref = a["name"].upper()
+        else:
+            ref = f"{a['name'].lower()}.asterion.example"
+        rows.append(dict(finding_id=v["finding_id"], asset_ref=ref, cve_id=v["cve_id"], discovered=v["discovered"]))
+    n = len(rows)
+    it_cves = sorted({v["cve_id"] for v in vulns if by_asset[v["asset_id"]]["asset_class"] == "IT"})
+    for i in range(UNMATCHABLE):
+        ref = ip("10.99") if i % 2 else f"old-srv-{rng.randint(100, 999)}"
+        rows.append(dict(finding_id=f"VF-{n + i:04d}", asset_ref=ref, cve_id=rng.choice(it_cves),
+                         discovered=f"2026-{rng.randint(1, 11):02d}-{rng.randint(1, 28):02d}"))
+
+    for inc in incidents:
+        inc["asset_id"] = master_id[inc["asset_id"]]
+
+    _write("it_inventory.csv", it_rows)
+    _write("ot_inventory.csv", ot_rows)
+    _write("applications.csv", apps)
+    _write("sites.csv", [dict(site=k, site_name=v[0], business_unit=v[1], downtime_cost_per_hour_gbp=v[2])
+                         for k, v in SITE_INFO.items()])
+    _write("vulnerabilities.csv", rows)
     _write("incidents.csv", incidents)
-    print(f"{len(assets)} assets, {len(cves)} CVEs, {len(vulns)} findings, {len(incidents)} incidents -> {OUT}")
 
 
 def _write(name: str, rows: list[dict]) -> None:
