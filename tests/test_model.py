@@ -14,8 +14,8 @@ def f(d):
     return M.score(d)
 
 
-def test_every_finding_is_scored(d, f):
-    assert len(f) == len(d["vulnerabilities"])
+def test_every_matched_finding_is_scored(d, f):
+    assert len(f) == d["findings"].asset_id.notna().sum()
     assert f.business_risk.notna().all()
     assert f.likelihood.between(0, 1).all()
 
@@ -77,8 +77,22 @@ def test_incident_check(d, f):
     assert s.loc["Business risk (proposed)", "median rank"] < s.loc["CVSS severity (today)", "median rank"]
 
 
-def test_unknown_reference_is_rejected(d):
-    bad = dict(d, vulnerabilities=pd.concat([d["vulnerabilities"], pd.DataFrame(
-        [{"finding_id": "VF-X", "asset_id": "NOPE", "cve_id": "CVE-2099-1001", "discovered": "2026-01-01"}])]))
+def test_unknown_asset_id_is_rejected(d):
+    bad = dict(d, findings=pd.concat([d["findings"], pd.DataFrame(
+        [{"finding_id": "VF-X", "asset_ref": "x", "asset_id": "NOPE", "cve_id": "CVE-2099-1001",
+          "matched_on": "asset ID", "match_confidence": 1.0}])]))
     with pytest.raises(ValueError):
         M.score(bad)
+
+
+def test_unmatched_findings_are_left_out_of_the_ranking(d, f):
+    unmatched = d["findings"].matched_on.eq("unmatched")
+    assert unmatched.sum() > 0
+    assert len(f) == (~unmatched).sum()
+    assert not f.finding_id.isin(d["findings"][unmatched].finding_id).any()
+
+
+def test_confidence_is_product_of_its_parts(f):
+    expected = (f.match_confidence * f.criticality_confidence * f.freshness).round(2)
+    assert (f.confidence == expected).all()
+    assert f.confidence.between(0, 1).all()

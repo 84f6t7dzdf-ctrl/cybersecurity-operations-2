@@ -1,7 +1,7 @@
 incident_id,date,description,exploited_cve,asset_id,business_impact_gbp
 INC-01,2025-11-14,Ransomware via exposed VPN gateway,CVE-2099-1020,AS-005,1850000
 INC-02,2026-02-03,Web shell on marketing website,CVE-2099-1018,AS-011,420000
-INC-03,2026-04-22,Line stoppage after PLC compromise from IT network,CVE-2099-1023,AS-056,2300000
+INC-03,2026-04-22,Line stoppage after PLC compromise from IT network,CVE-2099-1023,SUZ/PLC/056,2300000
 INC-04,2026-06-09,Credential theft through mail server flaw,CVE-2099-1015,AS-007,260000
 INC-05,2026-08-30,Data exfiltration from engineering database,CVE-2099-1019,AS-021,690000
 INC-06,2026-10-17,Malware on lab workstation spread to file share,CVE-2099-1031,AS-046,75000

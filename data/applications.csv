@@ -1,0 +1,10 @@
+app_id,application,criticality,hosts
+APP-01,Customer order portal,4,lyo-web-001;suz-web-002;bhm-web-003
+APP-02,ERP and finance,4,bhm-erp-012;bhm-erp-013;suz-erp-014
+APP-03,Email,3,cle-mail-008
+APP-04,Engineering data,3,suz-db-020;bhm-db-021;cle-db-022;bhm-db-023
+APP-05,File shares,2,cle-fs-027;bhm-fs-030;lyo-fs-031
+APP-06,HR and payroll,2,lyo-app-024;cle-app-025
+APP-07,Manufacturing execution,4,suz-mes-015;bhm-mes-016;lyo-mes-017
+APP-08,Marketing website,2,bhm-web-009;cle-web-010;lyo-web-011
+APP-09,Remote access,4,bhm-vpn-004;bhm-vpn-006

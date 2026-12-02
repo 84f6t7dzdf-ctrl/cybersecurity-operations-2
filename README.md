@@ -9,6 +9,10 @@ vulnerability findings and ranks them two ways, side by side:
 It then checks both rankings against past incidents: where did the flaw each incident exploited sit in
 the queue?
 
+A second tab deals with the data underneath: separate IT and OT inventories, assets named differently by
+each tool, and missing criticality ratings. Every score carries a **confidence** and an **as of** date,
+and each business unit gets a **data quality scorecard**.
+
 ![Before/after screen](docs/screenshot.png)
 
 ## Run it
@@ -17,7 +21,7 @@ the queue?
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run app.py          # opens http://localhost:8501
-pytest -q                     # 8 tests
+pytest -q                     # 16 tests
 ```
 
 The data is already in `data/`. To rebuild it (seeded, so you get the same files): `python scripts/make_data.py`.
@@ -39,14 +43,59 @@ The data is already in `data/`. To rebuild it (seeded, so you get the same files
 Every weight is a slider in the sidebar. Likelihood weights are scaled to sum to 1. The expander at the
 bottom of the page breaks down any single finding's score, line by line.
 
+## Real-world data gaps
+
+Real inventories don't line up, so before anything is scored `riskrank/data_gaps.py` does three things.
+
+**1. One asset list from two inventories.** The IT inventory keys on `AS-001` IDs and hostnames. The OT
+tool keys on tags like `SUZ/PLC/056` and has no hostnames. Both go into one list.
+
+**2. Tie every finding to an asset.** Scanners name the same asset in different ways. Each finding is
+matched in this order, and the method sets how far the link is trusted:
+
+| Matched on | Example | Confidence |
+|---|---|---|
+| Asset ID or OT tag, ignoring case and punctuation | `as-001`, `SUZ-PLC-056` | 1.0 |
+| Hostname, with any domain removed | `BHM-WEB-003`, `bhm-web-003.asterion.example` | 0.9 |
+| IP address, only if exactly one asset has it (IPs get reused) | `10.20.4.17` | 0.7 |
+| Nothing matches | `old-srv-893` | left out of the ranking and put on a clean-up list |
+
+**3. Fill in missing criticality.** The first source that has a value wins. A missing rating is never
+assumed to be low.
+
+| Source | Rule | Confidence |
+|---|---|---|
+| Inventory | The rating as recorded | 1.0 |
+| Application register | The highest-criticality application the host supports | 0.8 |
+| Site downtime cost (OT only) | £150k+/hour → 4, £90k+ → 3, otherwise 2 | 0.6 |
+| Network zone | Internet-facing, production IT or OT bridged to IT → 3 | 0.5 |
+| Default | 2 | 0.3 |
+
+**Confidence and "as of".** Each score's confidence = match confidence × criticality confidence ×
+freshness. Freshness is 1.0 if the asset record was updated in the 45 days before the extract date
+(1 Dec 2026), 0.8 within 90 days, and 0.6 if older. The record's date is shown as **as of**. Confidence
+does not change the risk score. It tells you which high-risk findings to verify before acting on them.
+
+**Scorecard.** For each business unit: owners recorded, criticality rated in the inventory, records
+updated in the last 45 days, findings matched on ID, and a quality score (the average of the four).
+
+![Data quality tab](docs/data-quality.png)
+
 ## The data (all made up)
 
 | File | Rows | Contents |
 |---|---|---|
-| `data/assets.csv` | 78 | IT and OT assets with site, business service, network zone and criticality tier |
-| `data/vulnerabilities.csv` | 385 | Open findings: one asset + one CVE each |
+| `data/it_inventory.csv` | 52 | IT assets: ID, hostname, IP, site, business unit, zone, owner, criticality, last updated |
+| `data/ot_inventory.csv` | 26 | OT assets: tag, IP, site, business unit, zone, owner, criticality, last updated |
+| `data/applications.csv` | 9 | Application register: criticality and supporting hosts (incomplete) |
+| `data/sites.csv` | 5 | Sites with business unit and downtime cost per hour |
+| `data/vulnerabilities.csv` | 399 | Scanner findings: asset reference (ID, hostname, FQDN or IP) + CVE |
 | `data/cve_catalogue.csv` | 43 | CVSS, EPSS and KEV for each CVE |
 | `data/incidents.csv` | 6 | Past incidents, the CVE exploited, the asset hit and the cost |
+
+The generator builds one clean picture of the estate, then degrades it business unit by business unit.
+Industrial Automation, the recent acquisition, has the weakest records: 35% of assets rated, 47% updated
+recently, 71% with an owner.
 
 CVE IDs use the year 2099 so they can't be mistaken for real advisories. The catalogue has three kinds
 of flaw: "loud" ones (CVSS 9+, almost never exploited), known-exploited ones (mid-to-high CVSS, high
@@ -58,17 +107,18 @@ a lab workstation, so the check shows a case that **neither** method would have 
 | | CVSS top 20 | Business-risk top 20 |
 |---|---|---|
 | Known-exploited flaws | 0 | 20 |
-| Tier-4 (critical) assets | 5 | 18 |
+| Tier-4 (critical) assets | 5 | 17 |
 | Past-incident flaws in the top 20 | 0 of 6 | 3 of 6 (5 of 6 in the top 50) |
-| Median rank of past-incident flaws | 255 | 25 |
+| Median rank of past-incident flaws | 255 | 23 |
+| Findings below 0.5 confidence | | 8 of 20 (6 of them in Industrial Automation) |
 
-## Demo script (about 3 minutes)
+## Demo script (about 5 minutes)
 
 1. **Set up the question.** "The team fixes the highest CVSS scores first. Is that the work that
    reduces risk?" Point at the left list: every row is a CVSS 10, all tied at rank 1, eight of them on office
    workstations, and none known to be exploited.
 2. **Show the right list.** Same findings, ranked by impact × likelihood × exposure. Every row is
-   known-exploited, and 18 of 20 sit on critical systems: remote access, the order portal, PLCs bridged
+   known-exploited, and 17 of 20 sit on critical systems: remote access, the order portal, PLCs bridged
    to the IT network. The two lists share no findings.
 3. **Run the incident check.** "If we had worked either list, would we have closed the door before past
    incidents?" Under CVSS, none of the six incident flaws reach the top 50. Under business risk, three
@@ -78,17 +128,26 @@ a lab workstation, so the check shows a case that **neither** method would have 
 5. **Show it is transparent.** Open "Why does a finding rank where it does?" and pick the VPN finding:
    every number is visible. Then move the KEV slider to 0 and CVSS to 1: the right list drifts towards the
    left one. The weights are a business decision, and the tool makes the trade-off visible.
+6. **Pre-empt "but your data is wrong".** Point at the conf column: 8 of the top 20 are below 0.5, and
+   6 of those 8 are in Industrial Automation. Open the Data quality tab: that business unit has rated
+   only 35% of its assets and updated under half its records in the last 45 days. "The ranking says where
+   to look first. The confidence says where to check the data first."
+7. **Show how gaps were filled.** 28 of 78 assets had no rating. Expand "Assets whose criticality was
+   filled in": each one says where its tier came from (application register, site downtime cost, zone or
+   default 2, never low). 14 findings match no asset at all; they sit on the clean-up list, not hidden.
 
 ## Not in this version
 
-Data matching and quality checks, credit for compensating controls, an action plan, OT shutdown planning,
+Credit for compensating controls, an action plan, OT shutdown planning,
 a CFO view, SOC alerts, suppliers and FAIR. These are planned for later pull requests.
 
 ## Layout
 
 ```
-app.py                Streamlit screen
-riskrank/model.py     load(), score(), top_n(), incident_check(), incident_summary()
-scripts/make_data.py  seeded generator for data/
-tests/test_model.py   formula, ranking and incident-check tests
+app.py                   Streamlit screen (Before / after, Data quality)
+riskrank/data_gaps.py    build_assets(), match_findings(), data_quality()
+riskrank/model.py        load(), score(), top_n(), incident_check(), incident_summary()
+scripts/make_data.py     seeded generator for data/
+tests/test_data_gaps.py  matching, criticality filling, freshness and scorecard tests
+tests/test_model.py      formula, ranking, confidence and incident-check tests
 ```

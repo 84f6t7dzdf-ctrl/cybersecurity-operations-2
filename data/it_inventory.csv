@@ -1,0 +1,53 @@
+asset_id,hostname,ip,site,business_unit,exposure_zone,owner,criticality,last_updated
+AS-000,mty-web-000,10.20.59.95,MTY,Industrial Automation,Internet-facing,,,2026-11-22
+AS-001,lyo-web-001,10.20.36.64,LYO,Energy,Internet-facing,owner68@asterion.example,,2026-10-29
+AS-002,suz-web-002,10.20.125.117,SUZ,Industrial Automation,Internet-facing,owner21@asterion.example,,2026-04-08
+AS-003,bhm-web-003,10.20.125.60,BHM,Aerospace,Internet-facing,owner58@asterion.example,,2026-10-17
+AS-004,bhm-vpn-004,10.20.186.30,BHM,Group IT,Internet-facing,owner89@asterion.example,4,2026-11-24
+AS-005,cle-vpn-005,10.20.213.97,CLE,Group IT,Internet-facing,owner73@asterion.example,4,2026-11-27
+AS-006,bhm-vpn-006,10.20.232.167,BHM,Group IT,Internet-facing,owner18@asterion.example,4,2026-11-17
+AS-007,mty-mail-007,10.20.139.243,MTY,Group IT,Internet-facing,owner84@asterion.example,,2026-03-06
+AS-008,cle-mail-008,10.20.117.187,CLE,Group IT,Internet-facing,owner64@asterion.example,3,2026-11-02
+AS-009,bhm-web-009,10.20.35.41,BHM,Group IT,Internet-facing,owner55@asterion.example,2,2026-11-24
+AS-010,cle-web-010,10.20.244.165,CLE,Group IT,Internet-facing,owner55@asterion.example,2,2026-10-29
+AS-011,lyo-web-011,10.20.136.73,LYO,Group IT,Internet-facing,owner99@asterion.example,2,2026-11-26
+AS-012,bhm-erp-012,10.20.140.57,BHM,Group IT,Production IT,owner14@asterion.example,4,2026-11-30
+AS-013,bhm-erp-013,10.20.109.66,BHM,Group IT,Production IT,owner31@asterion.example,,2026-11-04
+AS-014,suz-erp-014,10.20.239.170,SUZ,Group IT,Production IT,owner48@asterion.example,,2026-11-29
+AS-015,suz-mes-015,10.20.30.4,SUZ,Industrial Automation,Production IT,,,2026-11-06
+AS-016,bhm-mes-016,10.20.112.232,BHM,Aerospace,Production IT,owner20@asterion.example,4,2026-11-04
+AS-017,lyo-mes-017,10.20.151.18,LYO,Energy,Production IT,owner76@asterion.example,,2026-08-08
+AS-018,bhm-mes-018,10.20.135.93,BHM,Aerospace,Production IT,owner87@asterion.example,4,2026-10-29
+AS-019,cle-mes-019,10.20.17.49,CLE,Aerospace,Production IT,owner25@asterion.example,4,2026-07-28
+AS-020,suz-db-020,10.20.191.77,SUZ,Industrial Automation,Production IT,owner36@asterion.example,,2026-05-31
+AS-021,bhm-db-021,10.20.16.225,BHM,Aerospace,Production IT,owner65@asterion.example,,2026-10-24
+AS-022,cle-db-022,10.20.114.31,CLE,Aerospace,Production IT,owner29@asterion.example,,2026-03-31
+AS-023,bhm-db-023,10.20.98.32,BHM,Aerospace,Production IT,owner66@asterion.example,3,2026-03-01
+AS-024,lyo-app-024,10.20.132.186,LYO,Group IT,Corporate IT,owner68@asterion.example,2,2026-05-04
+AS-025,cle-app-025,10.20.58.14,CLE,Group IT,Corporate IT,owner10@asterion.example,,2026-11-02
+AS-026,bhm-app-026,10.20.182.154,BHM,Group IT,Corporate IT,owner77@asterion.example,2,2026-11-29
+AS-027,cle-fs-027,10.20.24.248,CLE,Group IT,Corporate IT,owner35@asterion.example,2,2026-10-23
+AS-028,cle-fs-028,10.20.129.59,CLE,Group IT,Corporate IT,owner10@asterion.example,2,2026-11-06
+AS-029,suz-fs-029,10.20.75.157,SUZ,Group IT,Corporate IT,owner61@asterion.example,2,2026-11-25
+AS-030,bhm-fs-030,10.20.58.162,BHM,Group IT,Corporate IT,owner51@asterion.example,2,2026-10-26
+AS-031,lyo-fs-031,10.20.133.78,LYO,Group IT,Corporate IT,owner23@asterion.example,2,2026-11-08
+AS-032,bhm-wks-032,10.20.51.125,BHM,Group IT,Corporate IT,owner47@asterion.example,1,2026-10-24
+AS-033,cle-wks-033,10.20.102.157,CLE,Group IT,Corporate IT,owner55@asterion.example,1,2026-10-18
+AS-034,lyo-wks-034,10.20.211.174,LYO,Group IT,Corporate IT,owner77@asterion.example,1,2026-11-07
+AS-035,mty-wks-035,10.20.130.215,MTY,Group IT,Corporate IT,owner44@asterion.example,,2026-07-22
+AS-036,suz-wks-036,10.20.108.200,SUZ,Group IT,Corporate IT,owner74@asterion.example,1,2026-11-13
+AS-037,lyo-wks-037,10.20.69.71,LYO,Group IT,Corporate IT,owner41@asterion.example,1,2026-10-21
+AS-038,cle-wks-038,10.20.203.130,CLE,Group IT,Corporate IT,owner77@asterion.example,,2026-11-15
+AS-039,bhm-wks-039,10.20.213.51,BHM,Group IT,Corporate IT,owner93@asterion.example,1,2026-11-24
+AS-040,cle-wks-040,10.20.44.200,CLE,Group IT,Corporate IT,owner27@asterion.example,1,2026-11-03
+AS-041,mty-wks-041,10.20.6.157,MTY,Group IT,Corporate IT,owner95@asterion.example,,2026-11-14
+AS-042,cle-wks-042,10.20.232.73,CLE,Group IT,Corporate IT,owner93@asterion.example,,2026-11-25
+AS-043,lyo-wks-043,10.20.17.82,LYO,Group IT,Corporate IT,owner56@asterion.example,1,2026-11-25
+AS-044,bhm-wks-044,10.20.213.20,BHM,Group IT,Corporate IT,owner47@asterion.example,1,2026-11-28
+AS-045,cle-wks-045,10.20.191.92,CLE,Group IT,Corporate IT,owner88@asterion.example,1,2026-11-26
+AS-046,cle-lab-046,10.20.90.112,CLE,Aerospace,Corporate IT,owner18@asterion.example,1,2026-11-14
+AS-047,lyo-lab-047,10.20.26.137,LYO,Energy,Corporate IT,owner35@asterion.example,1,2026-06-18
+AS-048,mty-lab-048,10.20.28.243,MTY,Industrial Automation,Corporate IT,,1,2026-04-12
+AS-049,bhm-lab-049,10.20.44.144,BHM,Aerospace,Corporate IT,owner71@asterion.example,1,2026-11-12
+AS-050,cle-lab-050,10.20.29.145,CLE,Aerospace,Corporate IT,owner26@asterion.example,1,2026-11-25
+AS-051,bhm-lab-051,10.20.58.84,BHM,Aerospace,Corporate IT,owner17@asterion.example,,2026-11-19
