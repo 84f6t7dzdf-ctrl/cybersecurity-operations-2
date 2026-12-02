@@ -1,0 +1,49 @@
+person_id,skill,site,remediation_hours_per_week
+P01,IT patching,MTY,4
+P02,IT patching,SUZ,4
+P03,IT patching,LYO,4
+P04,IT patching,LYO,4
+P05,IT patching,CLE,4
+P06,IT patching,CLE,4
+P07,IT patching,BHM,4
+P08,IT patching,LYO,4
+P09,IT patching,SUZ,4
+P10,IT patching,MTY,4
+P11,IT patching,SUZ,4
+P12,IT patching,BHM,4
+P13,IT patching,LYO,4
+P14,IT patching,SUZ,4
+P15,IT patching,SUZ,4
+P16,IT patching,BHM,4
+P17,IT patching,MTY,4
+P18,IT patching,CLE,4
+P19,OT engineering,MTY,3
+P20,OT engineering,MTY,3
+P21,OT engineering,CLE,3
+P22,OT engineering,CLE,3
+P23,OT engineering,CLE,3
+P24,OT engineering,BHM,3
+P25,OT engineering,BHM,3
+P26,OT engineering,CLE,3
+P27,Network,SUZ,3
+P28,Network,SUZ,3
+P29,Network,BHM,3
+P30,Network,MTY,3
+P31,Network,BHM,3
+P32,Network,LYO,3
+P33,Network,CLE,3
+P34,Network,CLE,3
+P35,Vulnerability analysis,MTY,0
+P36,Vulnerability analysis,BHM,0
+P37,Vulnerability analysis,LYO,0
+P38,Vulnerability analysis,CLE,0
+P39,Vulnerability analysis,MTY,0
+P40,Vulnerability analysis,LYO,0
+P41,Vulnerability analysis,LYO,0
+P42,Vulnerability analysis,BHM,0
+P43,Vulnerability analysis,CLE,0
+P44,Vulnerability analysis,BHM,0
+P45,Team leads,MTY,0
+P46,Team leads,BHM,0
+P47,Team leads,MTY,0
+P48,Team leads,MTY,0

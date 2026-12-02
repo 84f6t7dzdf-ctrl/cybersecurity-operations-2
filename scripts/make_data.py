@@ -58,7 +58,9 @@ CVE_GROUPS = [
 PRODUCTS = {
     "IT": ["Web server", "VPN gateway", "Mail server", "Database engine", "OS kernel", "Office suite",
            "Java runtime", "File transfer tool", "Remote desktop", "Browser"],
-    "OT": ["PLC firmware", "HMI software", "Historian service", "Robot controller", "Engineering tool"],
+    # OT platforms span device types (one vendor suite runs on PLCs, HMIs and robots)
+    "OT": ["Sigma control platform", "Norland HMI suite", "Vector plant software", "Arcus motion platform",
+           "Sigma engineering suite"],
 }
 
 INCIDENTS = [
@@ -122,7 +124,10 @@ def main() -> None:
 
     for c in cves:
         del c["_group"]
+        # One vendor update fixes every CVE in a product, so findings can be grouped into fix actions
+        c["fix_id"] = "FIX-" + c["product"].upper().replace(" ", "-")
     degrade(assets, vulns, incidents)
+    plan_inputs()
     _write("cve_catalogue.csv", cves)
     print(f"{len(assets)} assets, {len(cves)} CVEs, {len(incidents)} incidents -> {OUT}")
 
@@ -183,8 +188,8 @@ def degrade(assets: list[dict], vulns: list[dict], incidents: list[dict]) -> Non
         else:  # the OT tool uses its own tag format and has no hostnames
             tag = a["name"].replace("-", "/")
             master_id[a["asset_id"]] = tag
-            ot_rows.append(dict(ot_tag=tag, ip=a["ip"], site=a["site"], business_unit=bu,
-                                exposure_zone=a["exposure_zone"], owner=owner, criticality=crit,
+            ot_rows.append(dict(ot_tag=tag, equipment_type=OT_TYPES[tag.split("/")[1]], ip=a["ip"], site=a["site"],
+                                business_unit=bu, exposure_zone=a["exposure_zone"], owner=owner, criticality=crit,
                                 last_updated=updated.isoformat()))
 
     # Application register: which hosts support which application. Workstations and lab kit
@@ -232,6 +237,45 @@ def degrade(assets: list[dict], vulns: list[dict], incidents: list[dict]) -> Non
                          for k, v in SITE_INFO.items()])
     _write("vulnerabilities.csv", rows)
     _write("incidents.csv", incidents)
+
+
+# --------------------------------------------------------------------------- #
+# Inputs for the action plan: when each site can stop production, and who can do the work.
+# A third random stream, so nothing above changes.
+# --------------------------------------------------------------------------- #
+OT_TYPES = {"PLC": "PLC", "HMI": "HMI", "HIS": "Historian", "RBT": "Robot controller"}
+# site -> planned shutdowns over the next 12 weeks: (days from the extract date, hours)
+WINDOWS = {
+    "BHM": [(9, 12), (51, 24)],
+    "CLE": [(23, 8), (65, 16)],
+    "LYO": [(37, 24)],          # one long window, more than 4 weeks out
+    "MTY": [(5, 6), (33, 6), (61, 6)],  # short, frequent windows
+    "SUZ": [(72, 36)],          # the highest-cost site stops least often
+}
+# skill -> (people, remediation hours per person per week). Most of each person's week goes on
+# day-to-day operations, projects and incidents, so only a few hours are left for fixing.
+TEAM = {
+    "IT patching": (18, 4),
+    "OT engineering": (8, 3),
+    "Network": (8, 3),
+    "Vulnerability analysis": (10, 0),   # triage and reporting, no fixing
+    "Team leads": (4, 0),
+}
+
+
+def plan_inputs() -> None:
+    rng = random.Random(SEED + 2)
+    windows = [dict(window_id=f"MW-{site}-{i + 1}", site=site,
+                    start=(AS_OF + timedelta(days=days)).isoformat(), hours=hours)
+               for site, ws in WINDOWS.items() for i, (days, hours) in enumerate(ws)]
+    team, n = [], 1
+    for skill, (people, hours) in TEAM.items():
+        for _ in range(people):
+            team.append(dict(person_id=f"P{n:02d}", skill=skill, site=rng.choice(list(SITE_INFO)),
+                             remediation_hours_per_week=hours))
+            n += 1
+    _write("maintenance_windows.csv", windows)
+    _write("team.csv", team)
 
 
 def _write(name: str, rows: list[dict]) -> None:

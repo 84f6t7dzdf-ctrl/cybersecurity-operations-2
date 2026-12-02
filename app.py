@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from riskrank import action_plan as A
 from riskrank import data_gaps as G
 from riskrank import model as M
 
@@ -31,6 +32,7 @@ def _data(fingerprint: str):
     # also leave the old riskrank modules in memory, so reload them before loading the data.
     importlib.reload(G)
     importlib.reload(M)
+    importlib.reload(A)
     return M.load()
 
 
@@ -48,6 +50,11 @@ with st.sidebar:
     with st.expander("Exposure by network zone"):
         exposure = {z: st.slider(z, 0.0, 1.0, v, 0.05) for z, v in M.EXPOSURE.items()}
     top = st.slider("Rows in each list", 10, 50, 20, 5)
+    st.header("Action plan")
+    weeks = st.slider("Plan period (weeks)", 1, 12, 4)
+    act_now = st.slider("Act now at risk ≥", 1.0, 6.0, 3.0, 0.25)
+    patch_now_max = st.slider("Stop production now only if it costs under (£k)", 0, 500, 25, 5) * 1_000
+    capacity_pct = st.slider("Team remediation hours (% of today)", 50, 200, 100, 10)
     st.divider()
     st.caption("All data is made up. CVE IDs use the year 2099 so they can't be mistaken for real ones.")
 
@@ -64,7 +71,7 @@ unmatched = d["findings"][d["findings"].matched_on == "unmatched"]
 st.caption(f"Data as of {G.AS_OF:%d %b %Y}. {len(f)} open findings on {f.asset_id.nunique()} assets, ranked two ways. "
            f"{len(unmatched)} findings could not be tied to any asset and are left out (see Data quality).")
 
-tab_rank, tab_dq = st.tabs(["Before / after", "Data quality"])
+tab_rank, tab_plan, tab_fac, tab_dq = st.tabs(["Before / after", "Action plan", "By facility", "Data quality"])
 
 with tab_rank:
     before, after = M.top_n(f, "cvss", top), M.top_n(f, "business", top)
@@ -176,3 +183,88 @@ with tab_dq:
                      .rename(columns=lambda c: {"criticality": "tier used"}.get(c, c.replace("_", " ")))
                      .style.format({"as of": lambda x: f"{x:%d %b %Y}", "criticality confidence": "{:.1f}"}),
                      hide_index=True, width="stretch")
+
+# --------------------------------------------------------------------------- #
+settings = A.PlanSettings(act_now=act_now, patch_now_max_cost=patch_now_max, weeks=weeks)
+team = d["team"].assign(remediation_hours_per_week=d["team"].remediation_hours_per_week * capacity_pct / 100)
+actions = A.build_actions(f, d["sites"], d["maintenance_windows"], settings)
+p = A.plan(actions, team, d["maintenance_windows"], settings)
+ps = A.summary(p)
+
+with tab_plan:
+    st.subheader("What to fix, when, without stopping production")
+    st.caption("Findings are grouped into fix actions: one vendor update, at one site, on IT or OT. Each action gets "
+               "one of four responses, then is fitted into the team's hours and the sites' planned shutdowns.")
+    p1, p2, p3, p4 = st.columns(4)
+    p1.metric("Urgent actions started", f"{ps['urgent_started']} of {ps['urgent_actions']}",
+              help="Patch now, or protect now and patch at the next shutdown")
+    p2.metric(f"Risk removed in {weeks} weeks", f"{ps['share_removed']:.0%}",
+              help=f"{ps['risk_removed']:,.0f} of {ps['risk_total']:,.0f} business-risk points")
+    p3.metric("Lost production avoided", f"£{(ps['cost_if_patched_now'] - ps['cost_of_plan']) / 1e6:,.1f}m",
+              help="Cost of stopping lines now for every urgent OT fix, minus what this plan stops")
+    p4.metric("Protected, waiting for a later shutdown", ps["protected_waiting"])
+
+    rules = pd.DataFrame({
+        "response": A.RESPONSES,
+        "rule (on the action's worst finding)": [
+            f"Risk ≥ {act_now:g}; IT, or OT costing under £{patch_now_max / 1000:,.0f}k to stop now",
+            f"Risk ≥ {act_now:g}; OT costing more. Control now ({settings.protect_share:.0%} of risk), patch at shutdown",
+            f"Risk ≥ {settings.schedule:g}: next monthly cycle (IT) or next shutdown (OT)",
+            f"Risk < {settings.schedule:g}: record the decision, review in 90 days"],
+        "actions": [int((p.response == r).sum()) for r in A.RESPONSES],
+    })
+    st.dataframe(rules, hide_index=True, width="stretch")
+
+    st.markdown(f"**Team capacity over {weeks} weeks** ({len(d['team'])} people; most of each week goes on "
+                "operations, projects and incidents)")
+    people = d["team"].groupby("skill").agg(people=("person_id", "size"),
+                                            hours_per_person_per_week=("remediation_hours_per_week", "first"))
+    cap = people.assign(hours_available=pd.Series(ps["hours_available"]),
+                        hours_used=pd.Series(ps["hours_used"])).fillna(0)
+    cap = cap[cap.hours_available > 0]
+    cap.loc["OT shutdown crews"] = [settings.shutdown_crew, None, ps["shutdown_hours_available"],
+                                    ps["shutdown_hours_used"]]
+    st.dataframe(cap.reset_index().rename(columns=lambda c: c.replace("_", " ")), hide_index=True, width="stretch",
+                 column_config={"hours per person per week": st.column_config.NumberColumn(format="%.1f"),
+                                "hours available": st.column_config.NumberColumn(format="%.0f"),
+                                "hours used": st.column_config.NumberColumn(format="%.0f")})
+    st.caption(f"Not shown: {int(people[people.hours_per_person_per_week == 0].people.sum())} people with no "
+               f"fixing hours (vulnerability analysts and team leads). Shutdown crews: {settings.shutdown_crew} OT engineers on "
+               "site for each planned shutdown in the period.")
+
+    pick = st.multiselect("Show responses", A.RESPONSES, default=[A.PATCH_NOW, A.PROTECT, A.SCHEDULE])
+    show = p[p.response.isin(pick)]
+    st.dataframe(show[["action_id", "action", "response", "when", "status", "kev_findings", "worst_risk",
+                       "risk_removed", "effort_hours", "disruption_cost_now", "confidence", "reason"]]
+                 .rename(columns={"action_id": "#", "kev_findings": "KEV", "worst_risk": "worst risk",
+                                  "effort_hours": "hours", "risk_removed": "risk removed",
+                                  "disruption_cost_now": "cost to stop now (£)", "confidence": "conf"})
+                 .style.format({"worst risk": "{:.2f}", "risk": "{:.1f}", "risk removed": "{:.1f}",
+                                "cost to stop now (£)": "£{:,.0f}", "conf": "{:.2f}", "hours": "{:.1f}"}),
+                 hide_index=True, width="stretch", height=560)
+
+with tab_fac:
+    st.subheader("By facility")
+    st.caption("What is open at each site, what the plan does there, and the production it avoids stopping. "
+               "Waiting = protected now, patch at a shutdown after the plan period. Loss avoided = cost of stopping "
+               "now for the urgent OT fixes the plan moves to a shutdown.")
+    fac = A.by_facility(p, d["sites"], d["maintenance_windows"])
+    short = {"site_name": "name", "business_unit": "business unit", "downtime_cost_per_hour_gbp": "downtime £/h",
+             "next_shutdown": "next shutdown", "shutdown_hours": "hours", A.PATCH_NOW: "patch now",
+             A.PROTECT: "protect", A.SCHEDULE: "schedule", A.ACCEPT: "accept", "risk_open": "risk open",
+             "risk_removed_in_plan": "risk removed", "protected_waiting_for_shutdown": "waiting",
+             "lost_production_avoided_gbp": "loss avoided"}
+    st.dataframe(fac.drop(columns="site").rename(columns=short)
+                 .style.format({"downtime £/h": "£{:,.0f}", "loss avoided": "£{:,.0f}",
+                                "risk open": "{:.1f}", "risk removed": "{:.1f}"}),
+                 hide_index=True, width="stretch")
+    site = st.selectbox("Site", fac.site, format_func=lambda x: f"{x}: {fac.set_index('site').at[x, 'site_name']}")
+    mw = d["maintenance_windows"]
+    st.caption("Planned shutdowns: " + ", ".join(f"{pd.Timestamp(r.start):%d %b} ({r.hours}h)"
+                                                 for r in mw[mw.site == site].itertuples()))
+    st.dataframe(p[p.site == site][["action_id", "action", "worst_risk", "response", "when", "status",
+                                    "disruption_cost_now"]]
+                 .rename(columns={"action_id": "#", "worst_risk": "worst risk",
+                                  "disruption_cost_now": "cost to stop now (£)"})
+                 .style.format({"worst risk": "{:.2f}", "cost to stop now (£)": "£{:,.0f}"}),
+                 hide_index=True, width="stretch")

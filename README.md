@@ -13,6 +13,10 @@ A second tab deals with the data underneath: separate IT and OT inventories, ass
 each tool, and missing criticality ratings. Every score carries a **confidence** and an **as of** date,
 and each business unit gets a **data quality scorecard**.
 
+The **Action plan** and **By facility** tabs answer the COO: findings are grouped into fix actions, each
+gets one of four responses using downtime costs and planned shutdowns, and the plan is fitted to what a
+48-person team can actually do.
+
 ![Before/after screen](docs/screenshot.png)
 
 ## Run it
@@ -21,7 +25,7 @@ and each business unit gets a **data quality scorecard**.
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run app.py          # opens http://localhost:8501
-pytest -q                     # 16 tests
+pytest -q                     # 30 tests
 ```
 
 The data is already in `data/`. To rebuild it (seeded, so you get the same files): `python scripts/make_data.py`.
@@ -81,6 +85,38 @@ updated in the last 45 days, findings matched on ID, and a quality score (the av
 
 ![Data quality tab](docs/data-quality.png)
 
+## Action plan: "don't stop production"
+
+`riskrank/action_plan.py` turns ranked findings into work.
+
+**1. Group findings into fix actions.** One vendor update closes every CVE in that product, so findings
+are grouped by (fix, site, IT or OT). 385 findings become 63 actions.
+
+**2. Choose a response.** The action's worst finding decides how urgent it is. For OT, the cost of
+stopping now is the longest production stop the fix needs at that site (PLC 3h, HMI 1h, robot
+controller 6h, historian 0h because historians run in pairs) × the site's downtime cost per hour.
+
+| Response | When (defaults, all sliders) |
+|---|---|
+| **Patch now** | Worst risk ≥ 3, and IT, or OT that costs under £25k to stop now |
+| **Protect, then patch at shutdown** | Worst risk ≥ 3, OT, and stopping now costs more. A compensating control now (block or isolate the exposed service, add monitoring) removes 50% of the risk; the patch goes into the next planned shutdown long enough for it |
+| **Schedule** | Worst risk ≥ 0.75: next monthly patch cycle (IT) or next shutdown (OT) |
+| **Accept and record** | Worst risk < 0.75: record the decision and an owner, review in 90 days |
+
+**3. Fit the plan to the team.** The team has 48 people, but most of each week goes on operations,
+projects and incidents. Only IT patching (18 × 4h a week), network (8 × 3h) and OT engineering (8 × 3h)
+have fixing hours; 14 analysts and leads have none. Urgent actions are placed first, highest risk first,
+in the earliest week with hours left. Scheduled actions then fill what remains, most risk removed per hour
+first. OT patches only go into a planned shutdown long enough for them, done by a crew of 4 OT
+engineers for the length of the shutdown. Whatever does not fit waits for the next period, and the plan
+says so. Effort: 1.5h per IT asset, 4h per OT asset, plus 2h per action for the change and testing; 3h of
+network time for a compensating control.
+
+**4. View by facility.** For each site: downtime cost, next shutdown, actions by response, risk open and
+removed, OT fixes protected and waiting for a later shutdown, and the production loss avoided.
+
+![Action plan tab](docs/action-plan.png)
+
 ## The data (all made up)
 
 | File | Rows | Contents |
@@ -92,6 +128,11 @@ updated in the last 45 days, findings matched on ID, and a quality score (the av
 | `data/vulnerabilities.csv` | 399 | Scanner findings: asset reference (ID, hostname, FQDN or IP) + CVE |
 | `data/cve_catalogue.csv` | 43 | CVSS, EPSS and KEV for each CVE |
 | `data/incidents.csv` | 6 | Past incidents, the CVE exploited, the asset hit and the cost |
+| `data/maintenance_windows.csv` | 9 | Planned production shutdowns per site over the next 12 weeks, with length in hours |
+| `data/team.csv` | 48 | The security team: skill, site and remediation hours per week |
+
+The CVE catalogue also gives each CVE's product and the vendor fix (`fix_id`) that closes it, and the OT
+inventory gives each asset's equipment type.
 
 The generator builds one clean picture of the estate, then degrades it business unit by business unit.
 Industrial Automation, the recent acquisition, has the weakest records: 35% of assets rated, 47% updated
@@ -112,7 +153,7 @@ a lab workstation, so the check shows a case that **neither** method would have 
 | Median rank of past-incident flaws | 255 | 23 |
 | Findings below 0.5 confidence | | 8 of 20 (6 of them in Industrial Automation) |
 
-## Demo script (about 5 minutes)
+## Demo script (about 8 minutes)
 
 1. **Set up the question.** "The team fixes the highest CVSS scores first. Is that the work that
    reduces risk?" Point at the left list: every row is a CVSS 10, all tied at rank 1, eight of them on office
@@ -135,19 +176,31 @@ a lab workstation, so the check shows a case that **neither** method would have 
 7. **Show how gaps were filled.** 28 of 78 assets had no rating. Expand "Assets whose criticality was
    filled in": each one says where its tier came from (application register, site downtime cost, zone or
    default 2, never low). 14 findings match no asset at all; they sit on the clean-up list, not hidden.
+8. **Answer the COO: "don't stop production".** Open Action plan. 385 findings became 63 fix actions.
+   All 17 urgent actions start in the 4-week plan, and 77% of the risk is removed. The plan stops no
+   production outside planned shutdowns. Patching every urgent OT fix now would have cost £4.3m of lost
+   production; instead those sites get a compensating control in week 1 and the patch in the next
+   shutdown long enough for it.
+9. **Show the trade-offs.** Set team hours to 50%: risk removed falls from 77% to 63%, but every urgent
+   action still starts, so scheduled work is what slips. Raise "Stop production now only if it costs under"
+   and watch OT actions move from protect to patch now.
+10. **Go by facility.** Open By facility and pick Suzhou: the most expensive site to stop (£160k an hour)
+    has only one shutdown, on 11 Feb, so two urgent OT fixes stay protected until then. That is the
+    conversation to have with the site manager.
 
 ## Not in this version
 
-Credit for compensating controls, an action plan, OT shutdown planning,
-a CFO view, SOC alerts, suppliers and FAIR. These are planned for later pull requests.
+A CFO view (investment case and measures), SOC alerts, suppliers and FAIR.
 
 ## Layout
 
 ```
-app.py                   Streamlit screen (Before / after, Data quality)
+app.py                   Streamlit screen (Before / after, Action plan, By facility, Data quality)
 riskrank/data_gaps.py    build_assets(), match_findings(), data_quality()
 riskrank/model.py        load(), score(), top_n(), incident_check(), incident_summary()
+riskrank/action_plan.py  build_actions(), choose_response(), plan(), summary(), by_facility()
 scripts/make_data.py     seeded generator for data/
 tests/test_data_gaps.py  matching, criticality filling, freshness and scorecard tests
 tests/test_model.py      formula, ranking, confidence and incident-check tests
+tests/test_action_plan.py responses, grouping, capacity limits, shutdown-only OT patching, facility view
 ```

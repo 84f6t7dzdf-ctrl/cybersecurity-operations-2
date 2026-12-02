@@ -1,27 +1,27 @@
-ot_tag,ip,site,business_unit,exposure_zone,owner,criticality,last_updated
-CLE/PLC/052,172.16.178.228,CLE,Aerospace,OT bridged to IT,owner65@asterion.example,4,2026-10-19
-BHM/PLC/053,172.16.149.176,BHM,Aerospace,OT bridged to IT,owner72@asterion.example,4,2026-11-07
-CLE/PLC/054,172.16.223.94,CLE,Aerospace,OT bridged to IT,owner70@asterion.example,,2026-10-28
-LYO/PLC/055,172.16.214.33,LYO,Energy,OT bridged to IT,owner78@asterion.example,4,2026-11-13
-SUZ/PLC/056,172.16.202.240,SUZ,Industrial Automation,OT bridged to IT,owner27@asterion.example,,2026-02-07
-CLE/HMI/057,172.16.212.126,CLE,Aerospace,OT bridged to IT,,,2026-11-23
-SUZ/HMI/058,172.16.223.96,SUZ,Industrial Automation,OT bridged to IT,owner89@asterion.example,,2026-06-18
-MTY/HMI/059,172.16.37.213,MTY,Industrial Automation,OT bridged to IT,owner26@asterion.example,3,2026-11-25
-SUZ/HMI/060,172.16.197.247,SUZ,Industrial Automation,OT bridged to IT,owner23@asterion.example,,2026-10-25
-CLE/HIS/061,172.16.96.129,CLE,Aerospace,OT bridged to IT,owner55@asterion.example,3,2026-04-01
-SUZ/HIS/062,172.16.28.243,SUZ,Industrial Automation,OT bridged to IT,,,2026-08-06
-MTY/HIS/063,172.16.61.123,MTY,Industrial Automation,OT bridged to IT,owner64@asterion.example,3,2026-06-05
-MTY/PLC/064,172.16.96.191,MTY,Industrial Automation,Isolated OT,owner94@asterion.example,4,2026-11-28
-LYO/PLC/065,172.16.228.167,LYO,Energy,Isolated OT,owner71@asterion.example,4,2026-11-28
-LYO/PLC/066,172.16.94.122,LYO,Energy,Isolated OT,owner12@asterion.example,,2026-11-11
-LYO/PLC/067,172.16.201.113,LYO,Energy,Isolated OT,owner47@asterion.example,4,2026-10-24
-BHM/PLC/068,172.16.75.104,BHM,Aerospace,Isolated OT,,4,2026-11-02
-CLE/PLC/069,172.16.230.168,CLE,Aerospace,Isolated OT,owner56@asterion.example,4,2026-11-22
-MTY/RBT/070,172.16.184.154,MTY,Industrial Automation,Isolated OT,owner79@asterion.example,,2026-11-07
-CLE/RBT/071,172.16.134.182,CLE,Aerospace,Isolated OT,,3,2026-11-21
-SUZ/RBT/072,172.16.141.204,SUZ,Industrial Automation,Isolated OT,owner42@asterion.example,,2026-11-11
-MTY/RBT/073,172.16.243.226,MTY,Industrial Automation,Isolated OT,owner37@asterion.example,,2026-11-23
-SUZ/HMI/074,172.16.82.81,SUZ,Industrial Automation,Isolated OT,owner83@asterion.example,2,2026-08-31
-MTY/HMI/075,172.16.78.164,MTY,Industrial Automation,Isolated OT,,2,2026-08-21
-CLE/HMI/076,172.16.219.24,CLE,Aerospace,Isolated OT,owner76@asterion.example,2,2026-11-30
-BHM/HMI/077,172.16.131.52,BHM,Aerospace,Isolated OT,owner28@asterion.example,2,2026-11-04
+ot_tag,equipment_type,ip,site,business_unit,exposure_zone,owner,criticality,last_updated
+CLE/PLC/052,PLC,172.16.178.228,CLE,Aerospace,OT bridged to IT,owner65@asterion.example,4,2026-10-19
+BHM/PLC/053,PLC,172.16.149.176,BHM,Aerospace,OT bridged to IT,owner72@asterion.example,4,2026-11-07
+CLE/PLC/054,PLC,172.16.223.94,CLE,Aerospace,OT bridged to IT,owner70@asterion.example,,2026-10-28
+LYO/PLC/055,PLC,172.16.214.33,LYO,Energy,OT bridged to IT,owner78@asterion.example,4,2026-11-13
+SUZ/PLC/056,PLC,172.16.202.240,SUZ,Industrial Automation,OT bridged to IT,owner27@asterion.example,,2026-02-07
+CLE/HMI/057,HMI,172.16.212.126,CLE,Aerospace,OT bridged to IT,,,2026-11-23
+SUZ/HMI/058,HMI,172.16.223.96,SUZ,Industrial Automation,OT bridged to IT,owner89@asterion.example,,2026-06-18
+MTY/HMI/059,HMI,172.16.37.213,MTY,Industrial Automation,OT bridged to IT,owner26@asterion.example,3,2026-11-25
+SUZ/HMI/060,HMI,172.16.197.247,SUZ,Industrial Automation,OT bridged to IT,owner23@asterion.example,,2026-10-25
+CLE/HIS/061,Historian,172.16.96.129,CLE,Aerospace,OT bridged to IT,owner55@asterion.example,3,2026-04-01
+SUZ/HIS/062,Historian,172.16.28.243,SUZ,Industrial Automation,OT bridged to IT,,,2026-08-06
+MTY/HIS/063,Historian,172.16.61.123,MTY,Industrial Automation,OT bridged to IT,owner64@asterion.example,3,2026-06-05
+MTY/PLC/064,PLC,172.16.96.191,MTY,Industrial Automation,Isolated OT,owner94@asterion.example,4,2026-11-28
+LYO/PLC/065,PLC,172.16.228.167,LYO,Energy,Isolated OT,owner71@asterion.example,4,2026-11-28
+LYO/PLC/066,PLC,172.16.94.122,LYO,Energy,Isolated OT,owner12@asterion.example,,2026-11-11
+LYO/PLC/067,PLC,172.16.201.113,LYO,Energy,Isolated OT,owner47@asterion.example,4,2026-10-24
+BHM/PLC/068,PLC,172.16.75.104,BHM,Aerospace,Isolated OT,,4,2026-11-02
+CLE/PLC/069,PLC,172.16.230.168,CLE,Aerospace,Isolated OT,owner56@asterion.example,4,2026-11-22
+MTY/RBT/070,Robot controller,172.16.184.154,MTY,Industrial Automation,Isolated OT,owner79@asterion.example,,2026-11-07
+CLE/RBT/071,Robot controller,172.16.134.182,CLE,Aerospace,Isolated OT,,3,2026-11-21
+SUZ/RBT/072,Robot controller,172.16.141.204,SUZ,Industrial Automation,Isolated OT,owner42@asterion.example,,2026-11-11
+MTY/RBT/073,Robot controller,172.16.243.226,MTY,Industrial Automation,Isolated OT,owner37@asterion.example,,2026-11-23
+SUZ/HMI/074,HMI,172.16.82.81,SUZ,Industrial Automation,Isolated OT,owner83@asterion.example,2,2026-08-31
+MTY/HMI/075,HMI,172.16.78.164,MTY,Industrial Automation,Isolated OT,,2,2026-08-21
+CLE/HMI/076,HMI,172.16.219.24,CLE,Aerospace,Isolated OT,owner76@asterion.example,2,2026-11-30
+BHM/HMI/077,HMI,172.16.131.52,BHM,Aerospace,Isolated OT,owner28@asterion.example,2,2026-11-04
