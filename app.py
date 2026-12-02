@@ -11,6 +11,7 @@ import streamlit as st
 
 from riskrank import action_plan as A
 from riskrank import data_gaps as G
+from riskrank import investment as I
 from riskrank import model as M
 
 st.set_page_config(page_title="Are we fixing what matters?", layout="wide")
@@ -33,6 +34,7 @@ def _data(fingerprint: str):
     importlib.reload(G)
     importlib.reload(M)
     importlib.reload(A)
+    importlib.reload(I)
     return M.load()
 
 
@@ -71,7 +73,8 @@ unmatched = d["findings"][d["findings"].matched_on == "unmatched"]
 st.caption(f"Data as of {G.AS_OF:%d %b %Y}. {len(f)} open findings on {f.asset_id.nunique()} assets, ranked two ways. "
            f"{len(unmatched)} findings could not be tied to any asset and are left out (see Data quality).")
 
-tab_rank, tab_plan, tab_fac, tab_dq = st.tabs(["Before / after", "Action plan", "By facility", "Data quality"])
+tab_rank, tab_plan, tab_fac, tab_cfo, tab_dq = st.tabs(
+    ["Before / after", "Action plan", "By facility", "CFO view", "Data quality"])
 
 with tab_rank:
     before, after = M.top_n(f, "cvss", top), M.top_n(f, "business", top)
@@ -268,3 +271,51 @@ with tab_fac:
                                   "disruption_cost_now": "cost to stop now (£)"})
                  .style.format({"worst risk": "{:.2f}", "cost to stop now (£)": "£{:,.0f}"}),
                  hide_index=True, width="stretch")
+
+# --------------------------------------------------------------------------- #
+@st.cache_data(show_spinner="Running each investment option through the plan...")
+def _compare(fingerprint: str, options: tuple, a: I.Assumptions, w: M.Weights, s: A.PlanSettings, pct: int):
+    dd = _data(fingerprint)
+    dd = dict(dd, team=dd["team"].assign(remediation_hours_per_week=dd["team"].remediation_hours_per_week * pct / 100))
+    return I.compare(dd, list(options), a, w, s)
+
+
+with tab_cfo:
+    st.subheader("Show me the return")
+    st.caption("Spend has risen but incidents have not fallen, because spend was never tied to the risk it removes. "
+               "These measures track outcomes, not activity, and each investment option is run through the same "
+               "ranking and plan so its effect is measured the same way.")
+
+    st.markdown("**Board measures**")
+    bm = I.board_measures(f, p, d["incidents"])
+    st.dataframe(bm.rename(columns={"after_plan": f"after {weeks}-week plan"}), hide_index=True, width="stretch")
+
+    st.markdown("**Investment options**")
+    picked = st.multiselect("Options", list(I.OPTIONS), default=list(I.OPTIONS), format_func=I.OPTIONS.get)
+    with st.expander("Assumptions (illustrative, change them)"):
+        c1, c2, c3 = st.columns(3)
+        seg_cost = c1.number_input("Segmentation cost per site (£)", 0, 2_000_000, 350_000, 50_000)
+        day_rate = c2.number_input("Contractor day rate (£)", 0, 2_000, 850, 50)
+        tool_cost = c3.number_input("Inventory tool cost (£)", 0, 1_000_000, 180_000, 20_000)
+    assumptions = I.Assumptions(segmentation_cost_per_site=seg_cost, contractor_day_rate=day_rate,
+                                inventory_tool_cost=tool_cost)
+    if picked:
+        t = _compare(_fingerprint(), tuple(picked), assumptions, w, settings, capacity_pct)
+        st.caption(f"Money value of risk: incident losses in the last 12 months were £{t.attrs['annual_loss'] / 1e6:,.2f}m. "
+                   "Expected loss is assumed to move in line with the average business risk open over a plan period, "
+                   "so a 10% cut in that risk is worth 10% of £" f"{t.attrs['annual_loss'] / 1e6:,.2f}m a year.")
+        payback = ["" if i == 0 else "never" if pd.isna(y) else f"{y:.1f}" for i, y in enumerate(t.payback_years)]
+        show = t.assign(payback=payback)[["option", "verdict", "one_off_cost", "annual_cost", "risk_reduction",
+                                          "annual_loss_avoided", "payback", "kev_critical_open", "ot_sites_exposed",
+                                          "median_confidence", "change"]]
+        st.dataframe(show.rename(columns={"one_off_cost": "one-off cost", "annual_cost": "annual cost",
+                                          "risk_reduction": "risk reduction", "annual_loss_avoided": "loss avoided / yr",
+                                          "payback": "payback (years)", "kev_critical_open": "KEV critical open",
+                                          "ot_sites_exposed": "OT sites exposed", "median_confidence": "confidence",
+                                          "change": "what changes"})
+                     .style.format({"one-off cost": "£{:,.0f}", "annual cost": "£{:,.0f}", "risk reduction": "{:.1%}",
+                                    "loss avoided / yr": "£{:,.0f}", "confidence": "{:.2f}"}),
+                     hide_index=True, width="stretch")
+        st.caption("KEV critical open and OT sites exposed are the first two board measures after the plan with that "
+                   "option; confidence is the median score confidence. Payback = one-off cost ÷ (loss avoided per year "
+                   "− annual cost); never means the yearly benefit does not cover the running cost.")

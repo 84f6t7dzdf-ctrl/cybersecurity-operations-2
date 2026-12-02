@@ -17,6 +17,10 @@ The **Action plan** and **By facility** tabs answer the COO: findings are groupe
 gets one of four responses using downtime costs and planned shutdowns, and the plan is fitted to what a
 48-person team can actually do.
 
+The **CFO view** closes the loop on "spend hasn't reduced incidents": four board measures that track
+outcomes, and a what-if that runs each investment option through the same ranking and plan to compare
+cost, risk removed and payback.
+
 ![Before/after screen](docs/screenshot.png)
 
 ## Run it
@@ -25,7 +29,7 @@ gets one of four responses using downtime costs and planned shutdowns, and the p
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 streamlit run app.py          # opens http://localhost:8501
-pytest -q                     # 30 tests
+pytest -q                     # 40 tests
 ```
 
 The data is already in `data/`. To rebuild it (seeded, so you get the same files): `python scripts/make_data.py`.
@@ -117,6 +121,47 @@ removed, OT fixes protected and waiting for a later shutdown, and the production
 
 ![Action plan tab](docs/action-plan.png)
 
+## CFO view: "show me the return"
+
+`riskrank/investment.py` measures outcomes, not activity, and prices each investment the same way.
+
+**Board measures** (today, and after this period's plan)
+
+| Measure | Today | After 4-week plan | Why it matters |
+|---|---|---|---|
+| Known-exploited flaws open on reachable critical systems (tier 3-4) | 33 | 0 | The flaws attackers use now, on the systems the business depends on |
+| Sites where a known-exploited OT flaw is reachable from IT, unprotected | 4 | 1 | Each is a route to a line stoppage like INC-03 |
+| Business risk left open (index, today = 100) | 100 | 23 | Direction of travel; should fall every period |
+| Past incident flaws the queue puts in its top 20 (of 6) | 0 (CVSS) | 3 (business risk) | Would we have closed the door? |
+
+A protected finding counts as mitigated, not open. Isolated OT is not counted as reachable.
+
+**Investment options.** Each option changes the inputs the way the investment would change the estate,
+then the whole pipeline (score, actions, plan) runs again:
+
+| Option | What changes | Cost (illustrative) |
+|---|---|---|
+| Segment OT from IT at CLE and SUZ | 8 OT assets move from "OT bridged to IT" to "Isolated OT" | £350k per site, one-off |
+| Two contract IT patching specialists | +60 IT patching hours a week | £850/day × 220 days each, every year |
+| Asset inventory clean-up tool | Ratings confirmed, records kept current, scanner refs reconciled, 14 unmatched findings resolved | £180k, one-off |
+| Extra planned shutdown where none is due | 8h stop at LYO and SUZ in week 2 | Lost production: 8h × the site's cost per hour |
+
+**Putting a value on risk.** Incident losses in the last 12 months were £3.75m. Expected loss is assumed to
+move in line with the average business risk open over a plan period (the midpoint of open at the start
+and at the end), so a 10% cut in that is worth £375k a year. Payback = one-off cost ÷ (loss avoided per
+year − annual cost). This values a permanent cut (segmentation) and faster fixing (more hours, more
+shutdowns) on the same scale.
+
+| Option | Risk reduction | Loss avoided / yr | Payback |
+|---|---|---|---|
+| Segment OT at CLE and SUZ | 10.5% | £394k | 1.8 years |
+| Two contractors | 2.4% | £89k | Never (costs £374k a year) |
+| Inventory tool | 0% | £0 | No risk payback: buys confidence (median 0.70 → 1.00) |
+| Extra shutdowns | 3.5% | £131k | 18 years (£2.4m of lost production) |
+| All four | 16.4% | £615k | 14 years |
+
+![CFO view](docs/cfo-view.png)
+
 ## The data (all made up)
 
 | File | Rows | Contents |
@@ -153,7 +198,7 @@ a lab workstation, so the check shows a case that **neither** method would have 
 | Median rank of past-incident flaws | 255 | 23 |
 | Findings below 0.5 confidence | | 8 of 20 (6 of them in Industrial Automation) |
 
-## Demo script (about 8 minutes)
+## Demo script (about 10 minutes)
 
 1. **Set up the question.** "The team fixes the highest CVSS scores first. Is that the work that
    reduces risk?" Point at the left list: every row is a CVSS 10, all tied at rank 1, eight of them on office
@@ -187,20 +232,29 @@ a lab workstation, so the check shows a case that **neither** method would have 
 10. **Go by facility.** Open By facility and pick Suzhou: the most expensive site to stop (£160k an hour)
     has only one shutdown, on 11 Feb, so two urgent OT fixes stay protected until then. That is the
     conversation to have with the site manager.
+11. **Show the CFO the return.** Open CFO view. The board measures are outcomes: known-exploited flaws
+    on reachable critical systems go from 33 to 0, and the queue would have caught 3 of 6 past incident
+    flaws instead of none. That is the answer to "spend hasn't reduced incidents": the spend wasn't
+    aimed. Then the options: segmenting two sites pays back in under two years; contractors don't pay
+    for themselves on risk alone; extra shutdowns are the most expensive way to buy risk; the inventory
+    tool buys confidence, not risk reduction, which is still worth it if the board won't trust the
+    numbers otherwise. Change an assumption under "Assumptions" and the table reruns.
 
 ## Not in this version
 
-A CFO view (investment case and measures), SOC alerts, suppliers and FAIR.
+SOC alert triage, supplier risk and FAIR loss modelling.
 
 ## Layout
 
 ```
-app.py                   Streamlit screen (Before / after, Action plan, By facility, Data quality)
+app.py                   Streamlit screen (Before / after, Action plan, By facility, CFO view, Data quality)
 riskrank/data_gaps.py    build_assets(), match_findings(), data_quality()
 riskrank/model.py        load(), score(), top_n(), incident_check(), incident_summary()
 riskrank/action_plan.py  build_actions(), choose_response(), plan(), summary(), by_facility()
+riskrank/investment.py   board_measures(), apply_option(), compare()
 scripts/make_data.py     seeded generator for data/
 tests/test_data_gaps.py  matching, criticality filling, freshness and scorecard tests
 tests/test_model.py      formula, ranking, confidence and incident-check tests
 tests/test_action_plan.py responses, grouping, capacity limits, shutdown-only OT patching, facility view
+tests/test_investment.py board measures, each option's effect and cost, payback, inputs left unchanged
 ```
