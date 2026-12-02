@@ -2,6 +2,9 @@
 
 Run:  streamlit run app.py
 """
+import hashlib
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -11,12 +14,23 @@ from riskrank import model as M
 st.set_page_config(page_title="Are we fixing what matters?", layout="wide")
 
 
+def _fingerprint() -> str:
+    """A hash of the data files and model code. It changes whenever either changes."""
+    h = hashlib.sha256()
+    for path in sorted([*M.DATA_DIR.glob("*.csv"), *Path(M.__file__).parent.glob("*.py")]):
+        h.update(path.name.encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()
+
+
 @st.cache_data
-def _data():
+def _data(fingerprint: str):
+    # The fingerprint is part of the cache key, so after a redeploy that changes the data or
+    # the model, the app reloads instead of serving data cached by the old version.
     return M.load()
 
 
-d = _data()
+d = _data(_fingerprint())
 
 with st.sidebar:
     st.header("Formula weights")
